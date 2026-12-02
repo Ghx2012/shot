@@ -1,0 +1,12 @@
+{
+  "name": "kards-2.0",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kards 2.0 静态网页卡牌对战",
+  "scripts": {
+    "start": "node server.js",
+    "start:lan": "node server.js --lan",
+    "start:local": "node server.js --local",
+    "test": "node --test \"tests/**/*.test.js\""
+  }
+}

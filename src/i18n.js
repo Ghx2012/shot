@@ -29,6 +29,7 @@ const DICT = {
   '作战终端': 'TERMINAL',
   '武器配置': 'ARMORY',
   '行动指南': 'FIELD MANUAL',
+  '卡牌对战': 'CARD BATTLE',
   '设置': 'SETTINGS',
   '特勤干员': 'OPERATIVE',
   '未登录': 'OFFLINE',

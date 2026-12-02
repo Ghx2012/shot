@@ -101,6 +101,14 @@ function closeSettings() {
 }
 
 $('open-settings').addEventListener('click', openSettings);
+// 第二个游戏：开发端口下由 8787 服务承载 /kards/，生产环境同源
+$('open-kards').addEventListener('click', () => {
+  const devPorts = ['5173', '5174', '4173', '4174'];
+  const base = devPorts.includes(location.port)
+    ? `${location.protocol}//${location.hostname}:8787`
+    : location.origin;
+  window.open(`${base}/kards/`, '_blank', 'noopener');
+});
 $('pause-settings').addEventListener('click', openSettings);
 $('settings-done').addEventListener('click', closeSettings);
 $('settings-reset').addEventListener('click', () => {

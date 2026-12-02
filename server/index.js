@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import {
@@ -18,6 +19,67 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'dist');
 const port = Number(process.env.PORT || 8787);
+
+// ---- 第二个游戏：KARDS 卡牌对战 ----
+// 玩法页面挂在 /kards/ 下，接口沿用卡牌服务自己的 /api/*（/api/status 仍归本服务）。
+// 卡牌服务以子进程方式随主服务启动，仅监听 127.0.0.1，由本服务反向代理。
+const kardsDir = path.join(root, 'games', 'kards');
+const kardsEntry = path.join(kardsDir, 'server.js');
+const kardsPort = Number(process.env.KARDS_PORT || 8788);
+const kardsEnabled = fs.existsSync(kardsEntry);
+let kardsProc = null;
+
+function startKards() {
+  if (!kardsEnabled) {
+    console.warn('[kards] 未找到 games/kards，第二个游戏已跳过');
+    return;
+  }
+  if (kardsProc) return;
+  kardsProc = spawn(process.execPath, [kardsEntry, '--port', String(kardsPort), '--local'], {
+    cwd: kardsDir,
+    stdio: 'inherit',
+    env: { ...process.env, PORT: String(kardsPort) },
+  });
+  kardsProc.on('exit', (code, signal) => {
+    kardsProc = null;
+    console.warn(`[kards] 卡牌服务已退出 code=${code ?? '-'} signal=${signal ?? '-'}`);
+  });
+  kardsProc.on('error', (error) => {
+    kardsProc = null;
+    console.warn('[kards] 卡牌服务启动失败:', error.message);
+  });
+}
+
+function proxyToKards(req, res, targetPath) {
+  let upstream = null;
+  const proxyReq = http.request({
+    host: '127.0.0.1',
+    port: kardsPort,
+    path: targetPath,
+    method: req.method,
+    headers: { ...req.headers, host: `127.0.0.1:${kardsPort}` },
+  }, (proxyRes) => {
+    upstream = proxyRes;
+    res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+    proxyRes.pipe(res);
+    proxyRes.on('error', () => res.destroy());
+  });
+  proxyReq.on('error', () => {
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
+    res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('KARDS 服务未就绪');
+  });
+  // 客户端断开（含 SSE 长连接）时释放上游请求，避免泄漏
+  res.on('close', () => {
+    if (upstream && !upstream.complete) upstream.destroy();
+    else if (!upstream) proxyReq.destroy();
+  });
+  req.pipe(proxyReq);
+}
+
 const host = process.env.HOST || '0.0.0.0';
 const MAX_ONLINE = Math.max(2, Number(process.env.MAX_ONLINE || 80));
 const MAX_ROOMS = Math.max(1, Number(process.env.MAX_ROOMS || 50));
@@ -117,15 +179,33 @@ function serveStatic(req, res, file, pathname) {
 }
 
 const server = http.createServer((req, res) => {
+  let parsed = null;
   let pathname = '/index.html';
   try {
-    pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    parsed = new URL(req.url, 'http://localhost');
+    pathname = decodeURIComponent(parsed.pathname);
   } catch {
     res.writeHead(400);
     res.end('Bad request');
     return;
   }
   if (pathname === '/') pathname = '/index.html';
+  // 第二个游戏 KARDS：页面走 /kards/，接口走它自己的 /api/*
+  if (kardsEnabled) {
+    if (pathname === '/kards') {
+      res.writeHead(301, { Location: `/kards/${parsed.search}` });
+      res.end();
+      return;
+    }
+    if (pathname.startsWith('/kards/')) {
+      proxyToKards(req, res, parsed.pathname.slice('/kards'.length) + parsed.search);
+      return;
+    }
+    if (pathname.startsWith('/api/') && pathname !== '/api/status') {
+      proxyToKards(req, res, parsed.pathname + parsed.search);
+      return;
+    }
+  }
   if (pathname === '/api/status') {
     const teamRooms = [...rooms.values()].filter((room) => room.mode !== 'duel').length;
     const duelRooms = [...rooms.values()].filter((room) => room.mode === 'duel').length;
@@ -1452,4 +1532,15 @@ server.listen(port, host, () => {
   console.log(`ZERO PROTOCOL server: http://${host}:${port}`);
   console.log(`limits: online=${MAX_ONLINE} rooms=${MAX_ROOMS} connections=${MAX_CONNECTIONS}`);
   console.log('WebSocket + account/social/1v1 ready. Build the client with npm run build before serving.');
+  startKards();
+  if (kardsEnabled) console.log(`KARDS 卡牌对战: http://${host}:${port}/kards/ （内部端口 ${kardsPort}）`);
+});
+
+// 退出时一并结束卡牌子进程
+process.on('exit', () => {
+  try {
+    kardsProc?.kill();
+  } catch {
+    // 忽略进程已退出的错误
+  }
 });

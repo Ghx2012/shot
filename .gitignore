@@ -6,4 +6,6 @@ dist/
 .env.*
 src/.env
 server/data/
+# 卡牌游戏的账号与存档属于运行时数据，不入库
+games/kards/data/
 *.log

@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kards 2.0</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <div class="table-bg"></div>
+    <div class="table-wear"></div>
+    <div class="table-fire fire-l"></div>
+    <div class="table-fire fire-r"></div>
+    <div class="weather-overlay" id="weatherOverlay" aria-hidden="true"></div>
+    <div class="sparks sparks-l" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="sparks sparks-r" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="table-props" aria-hidden="true">
+      <div class="prop prop-bullets">
+        <svg viewBox="0 0 150 60">
+          <g fill="#8d6a33" stroke="#3b2a12" stroke-width="1">
+            <rect x="6" y="26" width="7" height="26" rx="2"/><path d="M6 27l3.5-9 3.5 9z"/>
+            <rect x="24" y="18" width="7" height="34" rx="2"/><path d="M24 19l3.5-9 3.5 9z"/>
+            <rect x="42" y="30" width="7" height="24" rx="2"/><path d="M42 31l3.5-9 3.5 9z"/>
+            <rect x="60" y="22" width="7" height="32" rx="2"/><path d="M60 23l3.5-9 3.5 9z"/>
+            <rect x="78" y="12" width="6" height="20" rx="2"/><path d="M78 13l3-8 3 8z"/>
+            <rect x="94" y="34" width="7" height="20" rx="2"/><path d="M94 35l3.5-9 3.5 9z"/>
+            <rect x="112" y="24" width="7" height="28" rx="2"/><path d="M112 25l3.5-9 3.5 9z"/>
+            <rect x="130" y="16" width="6" height="22" rx="2"/><path d="M130 17l3-8 3 8z"/>
+          </g>
+        </svg>
+      </div>
+      <div class="prop prop-manual">
+        <svg viewBox="0 0 120 70">
+          <g fill="#4a4030" stroke="#241d12" stroke-width="1.2">
+            <rect x="8" y="10" width="100" height="52" rx="2" transform="rotate(-4 58 36)"/>
+            <rect x="14" y="7" width="100" height="52" rx="2" transform="rotate(-2 64 33)" fill="#5a4f3a"/>
+          </g>
+          <g stroke="#2c2415" stroke-width="1" opacity=".85">
+            <path d="M26 22h72M26 30h66M26 38h74M26 46h50"/>
+          </g>
+          <rect x="78" y="14" width="26" height="14" rx="1" fill="none" stroke="#8d6a33" stroke-width="1.4" transform="rotate(-2 64 33)"/>
+        </svg>
+      </div>
+      <div class="prop prop-helmet">
+        <svg viewBox="0 0 120 76">
+          <path d="M8 62C10 34 26 14 60 14c34 0 50 20 52 48l-20 8c-10 3-54 3-64 0z" fill="#5a6068" stroke="#23262a" stroke-width="1.4"/>
+          <path d="M14 60c6-2 86-2 92 0" fill="none" stroke="#2b2f33" stroke-width="2"/>
+          <path d="M44 20c-10 8-16 22-16 40M76 20c10 8 16 22 16 40" fill="none" stroke="#454b52" stroke-width="1.4" opacity=".8"/>
+        </svg>
+      </div>
+      <div class="prop prop-drum">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="#4d5258" stroke="#202326" stroke-width="1.6"/>
+          <circle cx="50" cy="50" r="27" fill="#3d4248" stroke="#25292d" stroke-width="1.2"/>
+          <circle cx="50" cy="50" r="9" fill="#727a82" stroke="#202326" stroke-width="1.2"/>
+          <g stroke="#262a2e" stroke-width="2" opacity=".9">
+            <path d="M50 10v22M50 68v22M10 50h22M68 50h22M21 21l16 16M79 21l-16 16M79 79l-16-16M21 79l16-16"/>
+          </g>
+        </svg>
+      </div>
+      <div class="prop prop-luger">
+        <svg viewBox="0 0 120 110">
+          <g fill="#4b3c2b" stroke="#211910" stroke-width="1.4">
+            <path d="M40 8h30v20H40z"/>
+            <path d="M40 26c0 8-8 12-14 22l-12 46c-2 8 6 12 12 8l26-40 18-28z"/>
+          </g>
+          <g stroke="#241a10" stroke-width="2" opacity=".8">
+            <path d="M18 70l18-10M14 82l22-12M12 92l24-13"/>
+          </g>
+          <circle cx="80" cy="16" r="4" fill="#7d6a44" stroke="#2a2114" stroke-width="1"/>
+        </svg>
+      </div>
+    </div>
+    <div class="vignette"></div>
+
+    <div class="stage-tools">
+      <button class="gear-btn" id="gearBtn" title="设置 / 菜单" aria-label="菜单">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="5"/>
+          <path d="M12 2.4v3.1M12 18.5v3.1M2.4 12h3.1M18.5 12h3.1M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M19.1 4.9l-2.2 2.2M7.1 16.9l-2.2 2.2"/>
+        </svg>
+      </button>
+      <div class="tools-menu hidden" id="toolsMenu">
+        <button class="tool-btn" id="codexBtn" title="卡牌图鉴">图鉴</button>
+        <button class="tool-btn" id="gachaBtn" title="补给站抽卡">补给站</button>
+        <button class="tool-btn" id="enemyHandBtn" title="查看敌方手牌">敌手牌</button>
+        <button class="tool-btn" id="tempoBtn" title="动画节奏（点按切换）">节奏 标准</button>
+        <button class="tool-btn" id="soundBtn" title="音效开关">音效 开</button>
+        <span class="tool-vol" title="主音量">
+          <span class="tv-label">音量</span>
+          <input type="range" id="volSlider" min="0" max="100" step="5" value="80" aria-label="主音量">
+          <span class="tv-out"><i id="volOut">80</i>%</span>
+        </span>
+        <button class="tool-btn" id="rulesBtn" title="规则">规则</button>
+        <button class="tool-btn" id="resignBtn" title="认输本局">认输</button>
+      </div>
+    </div>
+
+    <div class="enemy-hand-backs" id="enemyHandBacks" aria-hidden="true"></div>
+
+    <header class="hud enemy-hud" id="enemyHud"></header>
+
+    <main class="board" id="board">
+      <div class="hq-token enemy" id="enemyHqToken" data-hq="enemy"></div>
+      <section class="line enemy-support">
+        <div class="line-tag">敌军支援线</div>
+        <div class="slots" id="enemySupportSlots"></div>
+      </section>
+      <section class="line enemy-front">
+        <div class="line-tag">敌军前线</div>
+        <div class="slots" id="enemyFrontSlots"></div>
+      </section>
+      <div class="frontline-band" id="frontlineBand"></div>
+      <section class="line player-front">
+        <div class="line-tag">我方前线</div>
+        <div class="slots" id="playerFrontSlots"></div>
+      </section>
+      <section class="line player-support">
+        <div class="line-tag">我方支援线</div>
+        <div class="slots" id="playerSupportSlots"></div>
+      </section>
+      <div class="hq-token player" id="playerHqToken"></div>
+    </main>
+
+    <footer class="hud player-hud" id="playerHud"></footer>
+    <div class="turn-controls" id="turnControls"></div>
+    <div class="hand" id="hand"></div>
+    <div class="deck-pile" id="playerDeckPile" title="我方牌库"></div>
+    <div class="fx" id="fxLayer"></div>
+    <div class="banner" id="turnBanner"></div>
+    <div class="hint" id="hintBar"></div>
+
+    <aside class="battle-log" id="battleLog">
+      <div class="bl-head">
+        <span class="bl-title">战报</span>
+        <span class="bl-count" id="logCount"></span>
+        <button class="bl-filter" id="logFilter" title="点击切换显示范围">全部</button>
+        <button class="bl-toggle" id="logToggle" title="折叠战报">▾</button>
+      </div>
+      <div class="bl-list" id="battleLogList"></div>
+    </aside>
+  </div>
+</div>
+
+<!-- ============ 标题界面 ============ -->
+<div class="overlay title-screen" id="titleScreen">
+  <div class="title-wrap">
+    <div class="kicker">WORLD WAR II &nbsp;·&nbsp; TACTICAL CARD BATTLE</div>
+    <h1 class="game-title">Kards 2.0</h1>
+    <div class="game-title-en">S T E E L &nbsp; F R O N T</div>
+    <div class="title-rule"></div>
+    <p class="title-desc">954 张官网卡牌 &nbsp;·&nbsp; 五主国十盟国 &nbsp;·&nbsp; 共享前线定生死</p>
+    <div class="title-account" id="titleAccount"></div>
+
+    <div class="factions five" id="factionSelect"></div>
+
+    <div class="ally-row" id="allySelect"></div>
+
+    <div class="deck-picker" id="deckPicker"></div>
+
+    <div class="title-settings" id="titleSettings">
+      <span class="ts-group">
+        <span class="ts-label">对手难度</span>
+        <span class="ts-opts" id="diffOpts"></span>
+      </span>
+      <span class="ts-group">
+        <span class="ts-label">先后手</span>
+        <span class="ts-opts" id="firstOpts"></span>
+      </span>
+      <span class="ts-desc" id="diffDesc"></span>
+    </div>
+
+    <div class="title-actions">
+      <button class="btn-start" id="startBtn">开始战役</button>
+      <button class="btn-ghost" id="gauntletBtn" title="连战闯关：逐关变强，一战失利即结束">连战闯关</button>
+      <button class="btn-ghost" id="onlineBtn">在线对战</button>
+      <button class="btn-ghost" id="buildBtn">卡组构筑</button>
+      <button class="btn-ghost" id="gachaBtn2">补给站</button>
+      <button class="btn-ghost" id="codexBtn2">卡牌图鉴</button>
+      <button class="btn-ghost" id="titleRulesBtn">规则与关键词</button>
+    </div>
+    <div class="title-wallet hidden" id="titleWallet" title="军需：在对战胜利获得，可在补给站抽取卡牌"></div>
+    <div class="title-foot" id="titleDeckInfo">与 AI 指挥官进行一场 1v1 对决</div>
+    <div class="title-record" id="titleRecord"></div>
+    <div class="title-online hidden" id="titleOnline">
+      <button class="online-chip" id="onlineCountChip" type="button">在线：查询中…</button>
+      <div class="online-roster hidden" id="onlineRoster"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 结算界面 ============ -->
+<div class="overlay result-screen hidden" id="resultScreen">
+  <div class="result-panel">
+    <div class="result-kicker">BATTLE REPORT</div>
+    <div class="result-title" id="resultTitle">胜利</div>
+    <div class="result-sub" id="resultSub"></div>
+    <div class="result-stats" id="resultStats"></div>
+    <div class="result-record" id="resultRecord"></div>
+    <div class="result-btns">
+      <button class="btn-start" id="againBtn">再战一场</button>
+      <button class="btn-ghost" id="backTitleBtn">返回主菜单</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 开局调度 ============ -->
+<div class="overlay mulligan-screen hidden" id="mulliganScreen">
+  <div class="mulligan-panel">
+    <div class="result-kicker">OPENING HAND</div>
+    <h2>调度手牌</h2>
+    <p class="mulligan-sub" id="mulliganSub"></p>
+    <div class="mulligan-hand" id="mulliganCards"></div>
+    <div class="mulligan-actions">
+      <button class="btn-start" id="mulliganConfirm">确认出击</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 补给站（抽卡） ============ -->
+<div class="overlay gacha-screen hidden" id="gachaScreen">
+  <div class="gacha-panel">
+    <div class="gacha-head">
+      <div>
+        <div class="result-kicker">SUPPLY DEPOT</div>
+        <h2>补给站</h2>
+      </div>
+      <div class="gacha-wallet" id="gachaWallet"></div>
+      <button class="close-btn" id="gachaClose">返回</button>
+    </div>
+    <div class="gacha-controls">
+      <label class="gacha-field"><span>卡包国家</span>
+        <select class="gacha-select" id="gachaNation"></select>
+      </label>
+      <div class="gacha-btns">
+        <button class="btn-start" id="gachaOpen">开一包</button>
+        <button class="btn-ghost" id="gachaOpen5">开五包</button>
+        <button class="btn-ghost gacha-odds-btn" id="gachaOddsBtn" title="查看各稀有度开包概率">概率</button>
+      </div>
+      <div class="gacha-cost" id="gachaCost"></div>
+    </div>
+    <div class="gacha-odds hidden" id="gachaOdds"></div>
+    <div class="gacha-reveal" id="gachaReveal"></div>
+    <div class="gacha-msg hidden" id="gachaMsg"></div>
+    <div class="gacha-summary" id="gachaSummary"></div>
+    <div class="gacha-recent" id="gachaRecent"></div>
+  </div>
+</div>
+
+<!-- ============ 卡组构筑 ============ -->
+<div class="overlay deck-screen hidden" id="deckScreen">
+  <div class="deck-panel">
+    <div class="deck-head">
+      <div>
+        <div class="result-kicker">DECK BUILDER</div>
+        <h2>卡组构筑</h2>
+      </div>
+      <div class="deck-title-name" id="deckName" title="点击修改卡组名称"></div>
+      <button class="close-btn" id="deckClose">返回</button>
+    </div>
+    <div class="deck-list" id="deckList"></div>
+    <div class="deck-tools">
+      <input class="cx-search" id="deckSearch" type="search" placeholder="搜索主国与盟国的卡（中文名 / 英文名 / 词条 / 卡名文字）" autocomplete="off" spellcheck="false">
+      <select class="cx-select" id="deckCost">
+        <option value="all">费用：全部</option>
+        <option value="0-1">费用：0–1</option>
+        <option value="2">费用：2</option>
+        <option value="3">费用：3</option>
+        <option value="4">费用：4</option>
+        <option value="5">费用：5</option>
+        <option value="6+">费用：6+</option>
+      </select>
+      <select class="cx-select" id="deckSet"><option value="all">全部设置</option></select>
+      <select class="cx-select" id="deckSort">
+        <option value="default">排序：国家 → 费用</option>
+        <option value="costUp">排序：费用↑</option>
+        <option value="costDown">排序：费用↓</option>
+        <option value="atkDown">排序：攻击↓</option>
+        <option value="rarityDown">排序：稀有度↓</option>
+        <option value="name">排序：名称</option>
+      </select>
+      <span class="deck-count" id="deckCount"></span>
+      <button class="cx-reset" id="deckReset">重置筛选</button>
+    </div>
+    <div class="deck-nations" id="deckNations"></div>
+    <div class="deck-body">
+      <div class="deck-main">
+        <div class="deck-suggest" id="deckSuggest"></div>
+        <div class="deck-pool" id="deckPool"></div>
+      </div>
+      <aside class="deck-side">
+        <div class="deck-stats" id="deckStats"></div>
+        <div class="deck-curve" id="deckCurve"></div>
+        <div class="deck-errors" id="deckErrors"></div>
+        <div class="deck-actions">
+          <button class="btn-ghost" id="deckNew">新建卡组</button>
+          <button class="btn-ghost" id="deckAuto">自动组卡</button>
+          <button class="btn-ghost" id="deckClear">清空</button>
+          <button class="btn-ghost" id="deckUse">设为出战</button>
+          <button class="btn-ghost" id="deckExport">导出分享码</button>
+          <button class="btn-ghost" id="deckImport">导入分享码</button>
+          <button class="btn-save" id="deckSave">保存卡组</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 规则界面 ============ -->
+<div class="overlay rules-screen hidden" id="rulesScreen">
+  <div class="rules-panel">
+    <div class="rules-head">
+      <div>
+        <div class="result-kicker">FIELD MANUAL</div>
+        <h2>战场手册</h2>
+      </div>
+      <button class="close-btn" id="closeRulesBtn">关闭</button>
+    </div>
+    <div class="rules-body">
+      <section>
+        <h3>胜利条件</h3>
+        <p>将敌方总部生命降至 0 即获胜，双方总部初始各有 20 点生命。总部<b>不是单位</b>，但可被标注“任意目标”的战术卡指定。</p>
+        <p>牌库抽空后继续抽牌会受到递增的补给伤害；手牌上限 9 张，超出的牌被销毁。</p>
+      </section>
+      <section>
+        <h3>国家与卡池</h3>
+        <ul>
+          <li>卡池按官网收藏页收录：<b>5 个主国</b>（德意志、英国、苏联、美国、日本）+ <b>10 个可选盟国</b>（含法、意、波、芬、ANZAC），共 954 张。</li>
+          <li>主国只能从五大国中选择；盟国从其余十国中任选一个，也可以不选。</li>
+          <li>单位卡的数值取自官网：指挥点花费、攻击、防御、行动花费。</li>
+          <li>卡面正文与词条行保持官网原文，悬停卡牌可看到本作实际执行的简化规则。</li>
+          <li>指令与反制卡按原卡面文字简化映射到本作效果，带「本作简化」标记的卡实际结算与原文不同。</li>
+        </ul>
+      </section>
+      <section>
+        <h3>卡组构筑</h3>
+        <ul>
+          <li>卡组固定 <b>40 张</b>，由<b>主国</b>与最多一个<b>盟国</b>组成。</li>
+          <li>盟国卡最多 <b>12 张</b>，且不能使用盟国的<b>精英</b>卡。</li>
+          <li>同名卡上限由稀有度决定：普通 4 张、限定 3 张、特殊 2 张、精英 1 张。</li>
+          <li>可在标题界面进入「卡组构筑」，逐张增删并实时校验。</li>
+          <li>支持<b>多套自定义卡组</b>：每套仍为 1 主国 + 1 盟国，可新建 / 重命名 / 复制 / 删除，存在浏览器本地。</li>
+          <li>带★的为<b>出战卡组</b>，标题界面可直接切换；选主国 / 盟国时会自动定位到对应卡组。</li>
+        </ul>
+      </section>
+      <section>
+        <h3>指挥点与行动花费</h3>
+        <p>每回合开始指挥点上限 +1（自然增长最高 12，卡牌可提升至 24）并回满，回合结束未使用的指挥点清零。</p>
+        <p>卡牌左上角是<b>部署花费</b>；单位卡底部中间的水滴是<b>行动花费</b>，移动与攻击都要支付它。行动花费为 0 的单位不消耗指挥点。</p>
+      </section>
+      <section>
+        <h3>回合流程</h3>
+        <ul>
+          <li>随机决定先手；先手 4 张起手，后手 5 张，双方各有一次调度。</li>
+          <li>回合开始：指挥点回满、抽 1 张牌、所有单位恢复行动。</li>
+          <li>行动阶段：部署单位、施放战术、推进阵线、发起攻击。</li>
+          <li>出牌方式：<b>按住手牌拖拽</b>到目标位置松手即打出——单位拖到我方支援线空位，战术卡拖到合法目标或战场；单击手牌仍可进入“选中 → 点目标”的流程。</li>
+          <li>结束回合后交给对手，直到一方总部被摧毁。</li>
+        </ul>
+      </section>
+      <section>
+        <h3>阵线与共享前线</h3>
+        <ul>
+          <li>每方有支援线与前线各 5 格，新单位只能部署在支援线。</li>
+          <li>前线是<b>共享</b>的：任意一方前线有单位时，只有该方控制前线。</li>
+          <li>敌方控制前线时，我方地面单位<b>无法推进</b>，必须先消灭对方前线单位。</li>
+          <li>只有前线单位能攻击敌方总部；炮兵与轰炸机可以直接越过前线打击后方。</li>
+        </ul>
+      </section>
+      <section>
+        <h3>兵种</h3>
+        <div class="kw-grid">
+          <div class="kw-item"><span class="kw-chip">步兵</span><p>移动或攻击二选一，只能打相邻阵线。</p></div>
+          <div class="kw-item"><span class="kw-chip">坦克</span><p>同回合可移动并攻击，同样只能打相邻阵线。</p></div>
+          <div class="kw-item"><span class="kw-chip">炮兵</span><p>炮击敌方前线与支援线，不受反击、无视守卫。</p></div>
+          <div class="kw-item"><span class="kw-chip">战斗机</span><p>可攻击任意阵线，并拦截轰炸机（轰炸机无法反击）。</p></div>
+          <div class="kw-item"><span class="kw-chip">轰炸机</span><p>无视守卫且不受反击，但被战斗机攻击时无法还手；防御时零伤害。</p></div>
+        </div>
+      </section>
+      <section>
+        <h3>词条总览</h3>
+        <p class="kw-tip">下列词条全部取自官网卡牌属性，并已在战斗引擎中生效；个别卡面正文与词条不一致时，以词条解释与本作执行说明为准。</p>
+        <div class="kw-grid" id="kwGlossary"></div>
+      </section>
+      <section>
+        <h3>操作与查看详情</h3>
+        <ul>
+          <li><b>右键任意卡牌</b>（手牌、场上单位、卡池瓦片、卡组列表、反制牌）弹出详情面板。</li>
+          <li>面板内容：大卡图、国家 / 类型 / 稀有度 / 指挥点 / 行动花费 / 设置、全部词条解释、官网卡面原文，以及本作实际执行的简化规则。</li>
+          <li>右键场上单位还会显示<b>当前战场状态</b>（现攻击 / 现防御、重甲、剩余攻击次数、被压制、烟幕、是否受守卫保护）。</li>
+          <li>按 <b>Esc</b> 或点击面板外任意处关闭；再次右键其他卡牌直接刷新内容。左键悬停时的短提示仅解释词条。</li>
+        </ul>
+      </section>
+      <section>
+        <h3>战斗结算</h3>
+        <p>攻击方与防御方互相造成伤害（重甲减免）。炮兵与轰炸机攻击时防御方不反击；轰炸机防御时不造成伤害；战斗机可正常反击轰炸机。攻击总部时只有总部受伤。反制卡先于攻击结算，伏击先于普通互伤。伤害不会在回合结束时恢复。</p>
+        <p><b>冲击</b>：首次攻击不受反击（伏击也不触发），攻击后失去冲击。<b>隐蔽</b>：背面朝上、不受敌方指令指定，攻击或被攻击后显形。<b>协力</b>：打出时若回合开始时没有同国友方单位，总部受到递增士气伤害。<b>收缴</b>：击杀敌方单位后获得其 1/1 复制（花费至多 3）。<b>老兵化</b>近似为首次行动后 +1/+1。</p>
+      </section>
+      <section>
+        <h3>天气与全局机制</h3>
+        <ul>
+          <li><b>晴天</b>：炮兵单位攻击 +1。</li>
+          <li><b>雨天</b>：空中单位攻击 -1。</li>
+          <li><b>风雪</b>：地面单位攻击 -1。</li>
+          <li><b>浓雾</b>：地面单位行动花费 +1（推进受阻）。</li>
+          <li><b>暴风雨</b>：空中单位攻击 -2。</li>
+        </ul>
+        <p>天气不再开局固定：每个新回合约有半数概率轮转为其他天气，转换时会弹出横幅并伴随风声。天气修正已直接显示在单位攻击力与行动花费上。</p>
+      </section>
+      <section>
+        <h3>连战闯关</h3>
+        <ul>
+          <li>标题界面点「连战闯关」进入无尽模式：连续对战 AI，<b>一旦战败即结束</b>。</li>
+          <li>难度随连胜逐档提升：新兵 → 标准 → 精锐，胜场越多对手越顽强。</li>
+          <li>本地记录<b>最高连胜</b>，显示于标题战绩与结算界面。</li>
+        </ul>
+      </section>
+      <section>
+        <h3>界面与新增功能</h3>
+        <ul>
+          <li><b>战报</b>：战斗界面右上角面板实时记录部署 / 阵亡 / 施法 / 反制等事件，可折叠、可按我方或敌方过滤。</li>
+          <li><b>节奏</b>：工具栏可切换动画快慢（标准 / 快速 / 极快），只影响观看不影响结算。</li>
+          <li><b>卡牌图鉴</b>：全量 954 张按国家 / 类型 / 稀有度 / 设置 / 词条 / 关键词筛选。</li>
+          <li><b>敌手牌</b>：工具栏可查看敌方手牌；受<b>情报</b>限制，只翻开等于情报总量的张数，其余显示卡背。</li>
+          <li><b>分享码</b>：卡组可导出一段文本码，粘贴即可导入，便于换设备携带。</li>
+          <li><b>对手难度</b>：新兵（敌方起手少 1 张、经常失手）/ 标准 / 精锐（敌方起手多 1 张、每回合额外抽 1 张）。</li>
+          <li><b>先后手</b>：可选随机、我方先手或敌方先手；先手 4 张起手、后手 5 张起手。</li>
+          <li><b>战绩</b>：本地统计总场次 / 胜场 / 各卡组胜率，在标题界面与结算界面可见。</li>
+          <li><b>右键</b>：在任何界面右键卡牌均可查看全文与词条解释。</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 敌方手牌 ============ -->
+<div class="overlay enemy-hand-screen hidden" id="enemyHandScreen">
+  <div class="eh-panel">
+    <div class="eh-head">
+      <div>
+        <div class="result-kicker">INTELLIGENCE</div>
+        <h2>敌方手牌</h2>
+      </div>
+      <div class="eh-total" id="enemyHandCount"></div>
+      <button class="close-btn" id="enemyHandClose">关闭</button>
+    </div>
+    <div class="eh-body" id="enemyHandGrid"></div>
+    <div class="eh-foot">右键任意卡牌可查看完整详情 · Esc 关闭</div>
+  </div>
+</div>
+
+<!-- ============ 卡牌图鉴 ============ -->
+<div class="overlay codex-screen hidden" id="codexScreen">
+  <div class="codex-panel">
+    <div class="codex-head">
+      <div>
+        <div class="result-kicker">ORDERS OF BATTLE</div>
+        <h2>卡牌图鉴</h2>
+      </div>
+      <div class="codex-total" id="codexTotal"></div>
+      <button class="close-btn" id="codexClose">关闭</button>
+    </div>
+    <div class="codex-filters">
+      <div class="cx-row cx-tools">
+        <input class="cx-search" id="codexSearch" type="search" placeholder="搜索中文名 / 英文名 / 词条关键词" autocomplete="off" spellcheck="false">
+        <select class="cx-select" id="codexSet"><option value="all">全部设置</option></select>
+        <select class="cx-select" id="codexSort">
+          <option value="default">排序：国家 → 费用</option>
+          <option value="costUp">排序：费用↑</option>
+          <option value="costDown">排序：费用↓</option>
+          <option value="atkDown">排序：攻击↓</option>
+          <option value="rarityDown">排序：稀有度↓</option>
+          <option value="name">排序：名称</option>
+        </select>
+        <button class="cx-reset" id="codexReset">重置</button>
+      </div>
+      <div class="cx-row" id="cxNationRow"></div>
+      <div class="cx-row" id="cxTypeRow"></div>
+      <div class="cx-row" id="cxRarityRow"></div>
+      <div class="cx-row" id="cxOwnedRow"></div>
+      <div class="cx-row" id="cxKwRow"></div>
+    </div>
+    <div class="codex-grid" id="codexGrid"></div>
+    <div class="codex-foot">
+      <span class="cx-tip">右键任意卡牌可查看全文与词条解释</span>
+      <button class="btn-ghost" id="codexMore">加载更多</button>
+    </div>
+  </div>
+</div>
+<!-- ============ 右键卡面详情 ============ -->
+<div class="inspect hidden" id="inspectPanel">
+  <button class="ip-close" id="inspectClose" title="关闭详情">✕</button>
+  <div class="ip-inner" id="inspectBody"></div>
+</div>
+
+<!-- ============ 登录 / 注册 ============ -->
+<div class="overlay auth-screen" id="authScreen">
+  <div class="auth-panel">
+    <div class="auth-kicker">KARDS ACCOUNT</div>
+    <div class="auth-title" id="authTitle">登录</div>
+    <div class="auth-desc" id="authDesc">登录后卡组、战绩与设置会保存到服务器</div>
+    <form class="auth-form" id="authForm">
+      <label class="auth-field">
+        <span>账号</span>
+        <input class="auth-input" id="authUser" type="text" autocomplete="username"
+          spellcheck="false" maxlength="20" placeholder="2–20 个字符">
+      </label>
+      <label class="auth-field">
+        <span>密码</span>
+        <input class="auth-input" id="authPass" type="password" autocomplete="current-password"
+          maxlength="72" placeholder="至少 6 个字符">
+      </label>
+      <div class="auth-error" id="authError"></div>
+      <button class="auth-submit" id="authSubmit" type="submit">登录</button>
+    </form>
+    <div class="auth-links">
+      <button class="auth-link" id="authMode" type="button">没有账号？注册</button>
+      <button class="auth-link" id="authGuest" type="button">游客试玩</button>
+    </div>
+    <div class="auth-note">游客进度仅保存在本机；登录后卡组、战绩与设置按账号独立保存。</div>
+  </div>
+</div>
+
+<!-- ============ 在线对战大厅 ============ -->
+<div class="overlay online-screen hidden" id="onlineScreen">
+  <div class="online-panel">
+    <div class="result-kicker">ONLINE BATTLE</div>
+    <h2>在线对战</h2>
+    <div class="online-acct" id="onlineAcct"></div>
+    <div class="online-lobby-roster" id="onlineLobbyRoster"></div>
+
+    <div class="online-home" id="onlineHome">
+      <div class="online-sec">
+        <div class="online-sec-title">快速匹配</div>
+        <div class="online-row">
+          <button class="btn-start" id="onlineQuickBtn">寻找对手</button>
+          <button class="btn-ghost hidden" id="onlineQuickCancel">取消匹配</button>
+        </div>
+        <div class="online-quick-status" id="onlineQuickStatus"></div>
+      </div>
+      <div class="online-sep">或</div>
+      <div class="online-sec">
+        <div class="online-sec-title">房间码对战</div>
+        <div class="online-row">
+          <button class="btn-ghost" id="onlineCreateBtn">创建房间</button>
+        </div>
+        <div class="online-row">
+          <input class="online-code" id="onlineCode" maxlength="6" placeholder="输入房间码" autocomplete="off" spellcheck="false">
+          <button class="btn-ghost" id="onlineJoinBtn">加入房间</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="online-wait hidden" id="onlineWait">
+      <div class="ow-room">房间码 <b id="onlineRoomCode"></b> <button class="ow-copy" id="onlineCopyBtn" type="button">复制</button></div>
+      <div class="ow-status" id="onlineWaitStatus">等待对手加入…</div>
+      <button class="btn-ghost" id="onlineLeaveLobby" type="button">取消并返回</button>
+    </div>
+
+    <div class="online-msg" id="onlineMsg"></div>
+    <button class="close-btn" id="onlineClose">返回主菜单</button>
+  </div>
+</div>
+
+<!-- ============ 页内对话框（输入 / 确认，代替浏览器弹窗） ============ -->
+<div class="overlay dialog-screen hidden" id="dialogScreen">
+  <div class="dialog-panel">
+    <div class="dlg-kicker">FIELD MESSAGE</div>
+    <div class="dlg-title" id="dlgTitle"></div>
+    <div class="dlg-msg" id="dlgMsg"></div>
+    <input class="dlg-input" id="dlgInput" type="text" autocomplete="off" spellcheck="false" maxlength="24">
+    <textarea class="dlg-area hidden" id="dlgArea" rows="3" spellcheck="false"></textarea>
+    <div class="dlg-actions">
+      <button class="btn-ghost" id="dlgCancel">取消</button>
+      <button class="btn-save" id="dlgOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="game-cards.js"></script>
+<script src="game-data.js"></script>
+<script src="game-engine.js"></script>
+<script src="game-abilities.js"></script>
+<script src="game-anim.js"></script>
+<script src="deck-logic.js"></script>
+<script src="auth.js"></script>
+<script src="game-ui.js"></script>
+</body>
+</html>
