@@ -50,6 +50,9 @@ function startKards() {
   });
 }
 
+// 卡牌服务的静态文本资源（JS/CSS/HTML）未压缩，由代理层统一 gzip
+const KARDS_GZIP_TYPES = /^(text\/|application\/(javascript|json|xml)|image\/svg\+xml)/i;
+
 function proxyToKards(req, res, targetPath) {
   let upstream = null;
   const proxyReq = http.request({
@@ -60,7 +63,30 @@ function proxyToKards(req, res, targetPath) {
     headers: { ...req.headers, host: `127.0.0.1:${kardsPort}` },
   }, (proxyRes) => {
     upstream = proxyRes;
-    res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+    const status = proxyRes.statusCode || 502;
+    const headers = { ...proxyRes.headers };
+    // 卡图属于静态资源，代理层延长缓存，避免每次刷新重新下载近千张卡面
+    if (targetPath.startsWith('/assets/') && (status === 200 || status === 304) && headers['cache-control']) {
+      headers['cache-control'] = 'public, max-age=604800';
+    }
+    const type = String(headers['content-type'] || '');
+    const length = Number(headers['content-length'] || 0);
+    const canGzip = status === 200
+      && !headers['content-encoding']
+      && KARDS_GZIP_TYPES.test(type)
+      && length >= 1024
+      && /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''));
+    if (canGzip) {
+      delete headers['content-length'];
+      headers['content-encoding'] = 'gzip';
+      headers.vary = headers.vary ? `${headers.vary}, Accept-Encoding` : 'Accept-Encoding';
+      res.writeHead(status, headers);
+      const gzip = zlib.createGzip();
+      proxyRes.pipe(gzip).pipe(res);
+      gzip.on('error', () => res.destroy());
+      return;
+    }
+    res.writeHead(status, headers);
     proxyRes.pipe(res);
     proxyRes.on('error', () => res.destroy());
   });
