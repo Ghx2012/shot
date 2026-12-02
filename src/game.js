@@ -9693,8 +9693,8 @@ export class TacticalGame {
         enemy.senseTimer = distance > 22
           ? 0.22 + Math.random() * 0.12
           : 0.1 + Math.random() * 0.06;
-        // 超出感知距离直接判为不可见，省掉一次全场景射线
-        if (distance >= 36) {
+        // 玩家阵亡或超出感知距离时直接判为不可见，省掉一次全场景射线
+        if (this.player.dead || distance >= 36) {
           enemy.canSee = false;
         } else {
           eye.copy(enemy.group.position);
@@ -10011,7 +10011,15 @@ export class TacticalGame {
   updateEnvironment(dt) {
     if (this.dust) this.dust.rotation.y += dt * 0.004;
     if (this.siteRing) this.siteRing.material.opacity = 0.52 + Math.sin(this.time * 2) * 0.16;
-    for (const update of this.environmentAnimations) update(this.time, dt);
+    // 场景氛围动画（旋转风机、粒子上升等）按 30Hz（低画质 20Hz）批量驱动，
+    // 用累积 dt 保持速度一致，减少高刷新率屏幕上的 CPU 积分与粒子缓冲上传
+    this.envAnimAccum = (this.envAnimAccum || 0) + dt;
+    const envStep = this.quality === 'low' ? 1 / 20 : 1 / 30;
+    if (this.envAnimAccum >= envStep) {
+      const envDt = this.envAnimAccum;
+      this.envAnimAccum = 0;
+      for (const update of this.environmentAnimations) update(this.time, envDt);
+    }
     if (!this.sunLight || !this.hemiLight) return;
     if (this.lightningActive > 0) {
       this.lightningActive = Math.max(0, this.lightningActive - dt);
