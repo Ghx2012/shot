@@ -140,6 +140,8 @@ const mime = {
 // 文本与模型首次读取时压缩并缓存，后续直接复用，带 ETag 支持 304
 const staticCache = new Map();
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.gltf', '.glb', '.bin']);
+// 仅文本类资源生成 brotli，二进制模型继续用 gzip，避免压缩耗时过长
+const BROTLI_TYPES = new Set(['.html', '.js', '.css', '.json', '.svg']);
 const MAX_CACHE_BYTES = 24 * 1024 * 1024;
 
 function serveStatic(req, res, file, pathname) {
@@ -165,13 +167,23 @@ function serveStatic(req, res, file, pathname) {
   let entry = staticCache.get(file);
   if (!entry || entry.mtimeMs !== stat.mtimeMs) {
     const data = fs.readFileSync(file);
-    entry = { mtimeMs: stat.mtimeMs, type: mime[ext] || 'application/octet-stream', data, gzip: null, gzipJob: null };
+    entry = { mtimeMs: stat.mtimeMs, type: mime[ext] || 'application/octet-stream', data, gzip: null, gzipJob: null, br: null, brJob: null };
     if (COMPRESSIBLE.has(ext) && data.length > 1024) {
       // 用异步线程池压缩，避免大模型压缩时阻塞其它请求与联机心跳
       entry.gzipJob = new Promise((resolve) => {
         zlib.gzip(data, { level: 6 }, (error, buffer) => {
           entry.gzip = error ? null : buffer;
           entry.gzipJob = null;
+          resolve();
+        });
+      });
+    }
+    // 文本资源额外生成 brotli 版本，体积比 gzip 再小 15%~20%；二进制模型仍只用 gzip
+    if (BROTLI_TYPES.has(ext) && data.length > 1024) {
+      entry.brJob = new Promise((resolve) => {
+        zlib.brotliCompress(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }, (error, buffer) => {
+          entry.br = error ? null : buffer;
+          entry.brJob = null;
           resolve();
         });
       });
@@ -183,27 +195,43 @@ function serveStatic(req, res, file, pathname) {
       staticCache.set(file, entry);
     }
   }
-  const acceptGzip = String(req.headers['accept-encoding'] || '').includes('gzip');
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  const wantsBr = BROTLI_TYPES.has(ext) && /\bbr\b/.test(acceptEncoding);
+  const wantsGzip = /\bgzip\b/.test(acceptEncoding);
   const respond = () => {
-    const body = acceptGzip && entry.gzip ? entry.gzip : entry.data;
+    // 首次请求时压缩尚未完成：等压缩结束再返回，避免客户端下载未压缩的大文件
+    if (COMPRESSIBLE.has(ext)) {
+      if (wantsBr && entry.brJob) {
+        entry.brJob.then(respond);
+        return;
+      }
+      if (wantsGzip && entry.gzipJob) {
+        entry.gzipJob.then(respond);
+        return;
+      }
+    }
+    let body = entry.data;
+    let encoding = null;
+    if (wantsBr && entry.br) {
+      body = entry.br;
+      encoding = 'br';
+    } else if (wantsGzip && entry.gzip) {
+      body = entry.gzip;
+      encoding = 'gzip';
+    }
     const headers = {
       'Content-Type': entry.type,
       'Content-Length': body.length,
       'Cache-Control': cacheControl,
       ETag: etag,
     };
-    if (acceptGzip && entry.gzip) {
-      headers['Content-Encoding'] = 'gzip';
+    if (encoding) {
+      headers['Content-Encoding'] = encoding;
       headers.Vary = 'Accept-Encoding';
     }
     res.writeHead(200, headers);
     res.end(body);
   };
-  // 首次请求时压缩尚未完成：等压缩结束再返回，避免客户端下载未压缩的大模型
-  if (acceptGzip && COMPRESSIBLE.has(ext) && !entry.gzip && entry.gzipJob) {
-    entry.gzipJob.then(respond);
-    return;
-  }
   respond();
 }
 
