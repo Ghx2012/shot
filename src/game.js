@@ -7943,8 +7943,8 @@ export class TacticalGame {
           if (remote.knife) remote.knife.visible = false;
           this.setAvatarState(remote, 'death', 0.1);
         }
-        remote.mixer?.update(dt);
         if (this.time > remote.deathAt + 1.7) remote.group.visible = false;
+        this.updateRemoteAnim(remote, dt);
         continue;
       }
       remote.group.visible = true;
@@ -7984,8 +7984,20 @@ export class TacticalGame {
           this.setAvatarState(remote, 'idle', 0.24);
         }
       }
-      remote.mixer?.update(dt);
+      this.updateRemoteAnim(remote, dt);
     }
+  }
+
+  // 远处联机玩家的骨骼动画合并到约 20Hz 更新，靠近后恢复满帧并补齐累积时间
+  updateRemoteAnim(remote, dt) {
+    if (!remote.mixer) return;
+    remote.animAccum = (remote.animAccum || 0) + dt;
+    const dx = remote.group.position.x - this.player.position.x;
+    const dz = remote.group.position.z - this.player.position.z;
+    if (dx * dx + dz * dz >= 900 && remote.animAccum < 0.05) return;
+    const step = remote.animAccum;
+    remote.animAccum = 0;
+    remote.mixer.update(step);
   }
 
   playerDied(source, instant = false, killerName = '') {
