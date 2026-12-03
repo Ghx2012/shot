@@ -52,6 +52,8 @@ function startKards() {
 
 // 卡牌服务的静态文本资源（JS/CSS/HTML）未压缩，由代理层统一 gzip
 const KARDS_GZIP_TYPES = /^(text\/|application\/(javascript|json|xml)|image\/svg\+xml)/i;
+// 复用到卡牌服务的连接：一次页面加载会有上千个卡图请求，避免反复建链
+const kardsAgent = new http.Agent({ keepAlive: true, keepAliveMsecs: 30000, maxSockets: 64 });
 
 function proxyToKards(req, res, targetPath) {
   let upstream = null;
@@ -60,6 +62,7 @@ function proxyToKards(req, res, targetPath) {
     port: kardsPort,
     path: targetPath,
     method: req.method,
+    agent: kardsAgent,
     headers: { ...req.headers, host: `127.0.0.1:${kardsPort}` },
   }, (proxyRes) => {
     upstream = proxyRes;

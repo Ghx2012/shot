@@ -5894,7 +5894,8 @@ export class TacticalGame {
       });
     }
     if (this.sunLight) {
-      const shadowSize = lowQuality ? 1024 : 2048;
+      // 阴影贴图按画质分级：流畅 1024、均衡 1536、高清 2048，阴影像素数最多相差 4 倍
+      const shadowSize = lowQuality ? 1024 : this.quality === 'medium' ? 1536 : 2048;
       if (this.sunLight.shadow.mapSize.x !== shadowSize) {
         this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
         this.sunLight.shadow.map?.dispose();
@@ -10640,7 +10641,9 @@ export class TacticalGame {
       this.updateEffects(dt);
     }
     // 降质后阴影改为隔帧更新，进一步削峰；满血画质仍保持每帧更新
-    this.shadowHalfRate = this.quality !== 'high'
+    // 非对局状态（菜单/暂停）场景基本静止，阴影也隔帧更新，减少菜单下的阴影渲染
+    this.shadowHalfRate = this.state !== 'playing'
+      || this.quality !== 'high'
       || this.currentPixelRatio < this.maxPixelRatio - 0.01
       || !this.gtaoPass?.enabled;
     if (this.shadowHalfRate) {
