@@ -1,3 +1,5 @@
+import { readMapId } from './maps.js';
+
 const defaultUrl = () => {
   // 支持 ?ws=wss://host/ws 手动指定联机地址（静态托管与联机服务分离时使用）
   const override = new URLSearchParams(location.search).get('ws');
@@ -121,6 +123,10 @@ export class LobbyClient {
     return this.send('auth', { token, ...clientLocation() });
   }
 
+  portalAuth(token) {
+    return this.send('portalAuth', { token, ...clientLocation() });
+  }
+
   logoutAccount() {
     return this.send('logout');
   }
@@ -190,7 +196,7 @@ export class LobbyClient {
   }
 
   queueDuel() {
-    return this.send('duelQueue', { form: this.form || 'male' });
+    return this.send('duelQueue', { form: this.form || 'male', mapId: readMapId() });
   }
 
   cancelDuelQueue() {
@@ -202,15 +208,15 @@ export class LobbyClient {
   }
 
   createDuelRoom() {
-    return this.send('create', { mode: 'duel', form: this.form || 'male' });
+    return this.send('create', { mode: 'duel', form: this.form || 'male', mapId: readMapId() });
   }
 
   joinDuelRoom(room) {
-    return this.send('join', { room: String(room || '').toUpperCase(), form: this.form || 'male' });
+    return this.send('join', { room: String(room || '').toUpperCase(), form: this.form || 'male', mapId: readMapId() });
   }
 
   acceptDuel(room) {
-    return this.send('duelAccept', { room, form: this.form || 'male' });
+    return this.send('duelAccept', { room, form: this.form || 'male', mapId: readMapId() });
   }
 
   declineDuel(room) {
@@ -223,12 +229,12 @@ export class LobbyClient {
 
   createRoom(name = this.name, team = 'A', room = '') {
     this.name = name;
-    return this.send('create', { name, team, room, form: this.form || 'male' });
+    return this.send('create', { name, team, room, form: this.form || 'male', mapId: readMapId() });
   }
 
   joinRoom(room, name = this.name, team = 'A') {
     this.name = name;
-    return this.send('join', { room, name, team, form: this.form || 'male' });
+    return this.send('join', { room, name, team, form: this.form || 'male', mapId: readMapId() });
   }
 
   setTeam(team) {

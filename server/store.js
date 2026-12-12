@@ -139,6 +139,29 @@ export function getAccount(id) {
   return state.accounts[id] || null;
 }
 
+export function findPortalAccount(portalId) {
+  if (!portalId) return null;
+  return Object.values(state.accounts).find((account) => account.portalId === portalId) || null;
+}
+
+export function createPortalAccount(portalId, username) {
+  let base = cleanUsername(username) || 'player';
+  base = base.replace(/[^\p{L}\p{N}_-]/gu, '_');
+  if (base.length < 2) base = 'player';
+  let name = base;
+  let suffix = 1;
+  while (findByName(name)) {
+    const tail = '_' + suffix++;
+    name = base.slice(0, 16 - tail.length) + tail;
+  }
+  const result = createAccount(name, crypto.randomBytes(24).toString('hex'));
+  if (result.account) {
+    result.account.portalId = portalId;
+    scheduleSave();
+  }
+  return result;
+}
+
 export function publicAccount(account) {
   if (!account) return null;
   return {

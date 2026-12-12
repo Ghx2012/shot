@@ -1,4 +1,56 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/barlow-condensed-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./assets/fonts/barlow-condensed-500.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./assets/fonts/barlow-condensed-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/barlow-condensed-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('./assets/fonts/barlow-condensed-800.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./assets/fonts/inter-var.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 :root {
   font-family: Inter, "Microsoft YaHei", sans-serif;
@@ -598,6 +650,15 @@ body.low-quality .touch-chip, body.low-quality .touch-btn { backdrop-filter: non
 .mode-card.active .mode-copy strong { color: #fff; }
 .mode-card > b { position: absolute; top: 12px; right: 12px; color: #5f6d67; font-family: "Barlow Condensed", sans-serif; font-size: 12px; }
 .mode-card.active > b { color: var(--lime); }
+.map-selector { display: flex; align-items: center; gap: 9px; max-width: 720px; margin: 0 0 14px; flex-wrap: wrap; }
+.map-selector-label { color: var(--muted); font-size: 10px; letter-spacing: 2px; }
+.map-card { flex: 1 1 150px; display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; text-align: left; background: rgba(9, 13, 14, .78); border: 1px solid var(--line); color: #d9e3dd; cursor: pointer; transition: border-color .2s, background .2s, transform .2s; }
+.map-card:hover { border-color: rgba(200, 255, 82, .45); background: rgba(200, 255, 82, .06); transform: translateY(-1px); }
+.map-card.active { border-color: var(--lime); background: var(--lime-soft); }
+.map-card .map-name { font-family: "Barlow Condensed", sans-serif; font-size: 15px; letter-spacing: .6px; }
+.map-card small { color: #71807a; font-size: 10px; }
+.map-card.active .map-name { color: #fff; }
+.lobby-room .room-map { color: #8a9992; font-size: 10px; border: 1px solid var(--line); padding: 1px 5px; }
 
 /* ---------- online lobby ---------- */
 .lobby-panel { width: min(1120px, calc(100vw - 56px)); max-height: 88vh; display: flex; flex-direction: column; background: linear-gradient(180deg, rgba(13, 18, 19, .98), rgba(7, 10, 11, .98)); border: 1px solid var(--line); box-shadow: 0 30px 90px rgba(0, 0, 0, .55); }

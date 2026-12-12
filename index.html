@@ -102,6 +102,15 @@
                 <b>04</b>
               </button>
             </div>
+            <div class="map-selector" role="group" aria-label="地图选择">
+              <span class="map-selector-label">作战地图</span>
+              <button class="map-card active" type="button" data-map="zero">
+                <span class="map-name">黑潮工业港</span><small>雨夜厂区 · 双通道</small>
+              </button>
+              <button class="map-card" type="button" data-map="desert">
+                <span class="map-name">沙漠哨站</span><small>开阔沙地 · 中远距离</small>
+              </button>
+            </div>
             <button id="deploy-button" class="deploy-button">
               <span>开始行动</span><small>DEPLOY</small>
               <svg viewBox="0 0 24 24" fill="none"><path d="m9 5 7 7-7 7" stroke="currentColor" stroke-width="2"/></svg>
@@ -661,6 +670,7 @@
             <div class="lobby-main">
               <div class="lobby-room-head">
                 <div><small>当前房间</small><strong id="lobby-room-id">—</strong></div>
+                <div><small>地图</small><strong id="lobby-map">—</strong></div>
                 <div><small>比分</small><strong id="lobby-score">0 : 0</strong></div>
                 <div><small>状态</small><strong id="lobby-room-state">未加入</strong></div>
               </div>

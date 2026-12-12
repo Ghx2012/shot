@@ -509,7 +509,7 @@ function cardArt(def) {
     ? unitArt(def)
     : orderArt(def.type === 'counter' ? def.trap : def.effect, def.faction);
   if (!def.art) return fallback;
-  return `<img class="card-img" src="${def.art}" alt="" loading="lazy"
+  return `<img class="card-img" src="${def.art}" alt="" loading="lazy" decoding="async"
     referrerpolicy="no-referrer" onerror="this.remove()">` + fallback;
 }
 

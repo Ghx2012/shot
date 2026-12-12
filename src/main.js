@@ -1,6 +1,7 @@
 import './style.css';
 import { LobbyClient } from './online.js';
 import { initI18n, setLang, syncLangButtons } from './i18n.js';
+import { MAPS, readMapId, writeMapId } from './maps.js';
 
 initI18n();
 
@@ -338,6 +339,27 @@ async function handleQuit() {
   renderLobby();
 }
 
+/* ---------- map selection ---------- */
+const MAP_BUTTONS = [...document.querySelectorAll('[data-map]')];
+let currentMapId = readMapId();
+
+function syncMapButtons() {
+  MAP_BUTTONS.forEach((button) => button.classList.toggle('active', button.dataset.map === currentMapId));
+}
+
+function selectMap(mapId) {
+  if (!MAPS[mapId] || mapId === currentMapId) {
+    syncMapButtons();
+    return;
+  }
+  // 世界几何在游戏实例创建时构建，切换地图需要重建场景才能生效
+  currentMapId = writeMapId(mapId);
+  location.reload();
+}
+
+MAP_BUTTONS.forEach((button) => button.addEventListener('click', () => selectMap(button.dataset.map)));
+syncMapButtons();
+
 /* ---------- online lobby ---------- */
 const lobby = new LobbyClient();
 let lobbyRoom = null;
@@ -358,6 +380,7 @@ const accountState = {
   reconnectTimer: null,
   authTab: 'login',
 };
+let portalTokenPending = '';
 
 function nickname() {
   return (accountState.profile?.username || $('lobby-name').value || '干员').trim().slice(0, 14) || '干员';
@@ -389,7 +412,8 @@ function renderRooms(rooms = []) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'lobby-room';
-    button.innerHTML = `<span class="room-code">${room.id}</span><span class="room-meta">${room.players}/${room.capacity}</span><span class="room-state">${room.status === 'playing' ? '对战中' : '等待中'}</span>`;
+    const mapName = MAPS[room.mapId]?.name || MAPS.zero.name;
+    button.innerHTML = `<span class="room-code">${room.id}</span><span class="room-map">${mapName}</span><span class="room-meta">${room.players}/${room.capacity}</span><span class="room-state">${room.status === 'playing' ? '对战中' : '等待中'}</span>`;
     button.addEventListener('click', () => joinRoom(room.id));
     list.appendChild(button);
   });
@@ -426,6 +450,7 @@ function renderLobby() {
   $('lobby-name').value = accountState.profile?.username || '—';
   if (!room) {
     $('lobby-room-id').textContent = '—';
+    $('lobby-map').textContent = MAPS[currentMapId]?.name || '—';
     $('lobby-score').textContent = '0 : 0';
     $('lobby-room-state').textContent = lobby.connected ? '未加入' : '未连接';
     $('lobby-a-count').textContent = '0 / 5';
@@ -439,6 +464,7 @@ function renderLobby() {
   const me = room.players.find((player) => player.id === (selfId || lobby.id));
   const slots = duel ? 1 : 5;
   $('lobby-room-id').textContent = room.id;
+  $('lobby-map').textContent = MAPS[room.mapId]?.name || MAPS.zero.name;
   $('lobby-score').textContent = `${room.scores.A} : ${room.scores.B}`;
   $('lobby-room-state').textContent = room.status === 'lobby' ? '等待开始' : room.status === 'playing' ? '对战中' : '结算中';
   renderTeam($('lobby-team-a'), room, 'A', slots);
@@ -529,7 +555,12 @@ lobby.on('open', () => {
   renderLobby();
   $('auth-retry').classList.add('hidden');
   updateAuthStatus('已连接作战服务器');
-  if (accountState.token) {
+  if (portalTokenPending) {
+    updateAuthStatus('正在通过主账号接入…');
+    accountState.autoAuthPending = true;
+    lobby.portalAuth(portalTokenPending);
+    portalTokenPending = '';
+  } else if (accountState.token) {
     updateAuthStatus('正在校验登录状态…');
     accountState.autoAuthPending = true;
     lobby.authToken(accountState.token);
@@ -1688,6 +1719,20 @@ $('duel-invite').addEventListener('click', (event) => {
 
 updateProfileChip();
 setAuthTab('login');
+if (typeof location !== 'undefined') {
+  const initialParams = new URLSearchParams(location.search);
+  const initialPortalToken = initialParams.get('portal_token');
+  if (initialPortalToken) {
+    initialParams.delete('portal_token');
+    const query = initialParams.toString();
+    try {
+      history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
+    } catch {
+      // 忽略 URL 清理失败
+    }
+    portalTokenPending = initialPortalToken;
+  }
+}
 updateAuthStatus('正在连接作战服务器…');
 lobby.connect();
 

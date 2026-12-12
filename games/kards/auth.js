@@ -146,6 +146,15 @@
     return data.user;
   }
 
+  async function loginWithPortal(portalToken) {
+    const data = await request('/api/auth/portal', {
+      method: 'POST',
+      body: { token: String(portalToken || '') }
+    });
+    setSession(data.token, data.user);
+    return data.user;
+  }
+
   async function restore() {
     if (!token()) return { ok: false, reason: 'none' };
     try {
@@ -237,6 +246,7 @@
     clearSession,
     register,
     login,
+    loginWithPortal,
     restore,
     loadSave,
     scheduleSave,
@@ -247,3 +257,35 @@
     status() { return status; }
   };
 });
+
+/* 主账号跳转：带 portal_token 时先完成换取会话，再由界面决定显示登录还是直接进入 */
+if (typeof window !== 'undefined' && window.Auth) {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const portalToken = params.get('portal_token');
+    if (portalToken) {
+      params.delete('portal_token');
+      const query = params.toString();
+      const clean = window.location.pathname + (query ? '?' + query : '') + window.location.hash;
+      const screen = document.getElementById('authScreen');
+      if (screen) screen.classList.add('hidden');
+      window.Auth.clearSession();
+      window.Auth.portalTask = window.Auth.loginWithPortal(portalToken)
+        .then(() => {
+          try {
+            window.history.replaceState(null, '', clean);
+          } catch (e) { /* 忽略 */ }
+          return { ok: true };
+        })
+        .catch((error) => {
+          try {
+            window.history.replaceState(null, '', clean);
+          } catch (e) { /* 忽略 */ }
+          return {
+            ok: false,
+            error: (error && error.message) || '主账号登录失败，请重新登录'
+          };
+        });
+    }
+  } catch (e) { /* 忽略 */ }
+}

@@ -140,6 +140,44 @@ function publicUser(user) {
   return { id: user.id, username: user.username, createdAt: user.createdAt };
 }
 
+const PORTAL_PORT = Number(process.env.PORTAL_PORT || 4200);
+
+function verifyPortalToken(token) {
+  return new Promise((resolve) => {
+    if (typeof token !== 'string' || !token || token.length > 4096) {
+      resolve(null);
+      return;
+    }
+    const req = http.get({
+      host: '127.0.0.1',
+      port: PORTAL_PORT,
+      path: '/portal-api/sso/verify?token=' + encodeURIComponent(token),
+      headers: { Accept: 'application/json' },
+      timeout: 3000
+    }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 8192) req.destroy();
+      });
+      res.on('end', () => {
+        if (res.statusCode !== 200) {
+          console.warn('[portal-sso] verify rejected', res.statusCode, String(body).slice(0, 200));
+          resolve(null);
+          return;
+        }
+        try { resolve(JSON.parse(body)); } catch (e) { resolve(null); }
+      });
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', (error) => {
+      console.warn('[portal-sso] verify failed', error.message);
+      resolve(null);
+    });
+  });
+}
+
 function otherSeatKey(seat) { return seat === 'A' ? 'B' : 'A'; }
 
 function createApp(options) {
@@ -315,6 +353,45 @@ function createApp(options) {
     sendJson(res, 200, { token: tokenFor(user.id), user: publicUser(user) });
   }
 
+  async function portalLogin(req, res) {
+    const body = await readJson(req, MAX_BODY);
+    const payload = await verifyPortalToken(String(body.token == null ? '' : body.token));
+    if (!payload || payload.gameId !== 'kards' || typeof payload.userId !== 'string') {
+      throw httpError(401, '主账号登录已失效，请回到大厅重试');
+    }
+
+    return withLock(async () => {
+      let user = db.users.find((item) => item.portalId === payload.userId);
+      if (!user) {
+        let base = String(payload.username || 'player').trim().slice(0, 20).replace(/[^\p{L}\p{N}_-]/gu, '_');
+        if (base.length < 2) base = 'player';
+        let username = base;
+        let suffix = 1;
+        while (db.users.some((item) => item.usernameKey === username.normalize('NFKC').toLowerCase())) {
+          const tail = '_' + suffix++;
+          username = base.slice(0, 20 - tail.length) + tail;
+        }
+        const salt = crypto.randomBytes(16).toString('hex');
+        const hash = await hashPassword(crypto.randomBytes(24).toString('hex'), salt);
+        user = {
+          id: crypto.randomUUID(),
+          username,
+          usernameKey: username.normalize('NFKC').toLowerCase(),
+          salt,
+          hash,
+          createdAt: new Date().toISOString(),
+          updatedAt: null,
+          save: null,
+          portalId: payload.userId,
+          portalProfileId: payload.profileId || null
+        };
+        db.users.push(user);
+        await persist();
+      }
+      sendJson(res, 200, { token: tokenFor(user.id), user: publicUser(user) });
+    });
+  }
+
   async function handleApi(req, res, url) {
     const pathname = url.pathname;
     const ip = req.socket.remoteAddress || 'unknown';
@@ -338,6 +415,11 @@ function createApp(options) {
 
     if (pathname === '/api/health' && req.method === 'GET') {
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (pathname === '/api/auth/portal' && req.method === 'POST') {
+      if (tooManyAuth(ip)) throw httpError(429, '尝试次数过多，请稍后再试');
+      return portalLogin(req, res);
     }
 
     if (pathname === '/api/auth/register' && req.method === 'POST') {

@@ -8,9 +8,9 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import {
-  acceptFriend, changePassword, createAccount, declineFriend, ensureOwner, getAccount, getAccountLimit,
-  listAccounts, publicAccount, publicProfile, recordMatch, removeFriend, requestFriend,
-  resetStats, setAccountLimit, setAccountLocation, setBanned, setAvatar, verifyAccount,
+  acceptFriend, changePassword, createAccount, createPortalAccount, declineFriend, ensureOwner, findPortalAccount,
+  getAccount, getAccountLimit, listAccounts, publicAccount, publicProfile, recordMatch, removeFriend,
+  requestFriend, resetStats, setAccountLimit, setAccountLocation, setBanned, setAvatar, verifyAccount,
 } from './store.js';
 import { addLoginLog, deleteLoginLogs, listLoginLogs } from './logs.js';
 import { resolveCountry } from './geo.js';
@@ -19,6 +19,39 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'dist');
 const port = Number(process.env.PORT || 8787);
+const portalPort = Number(process.env.PORTAL_PORT || 4200);
+
+function verifyPortalToken(token) {
+  return new Promise((resolve) => {
+    if (typeof token !== 'string' || !token || token.length > 4096) {
+      resolve(null);
+      return;
+    }
+    const req = http.get({
+      host: '127.0.0.1',
+      port: portalPort,
+      path: '/portal-api/sso/verify?token=' + encodeURIComponent(token),
+      headers: { Accept: 'application/json' },
+      timeout: 3000,
+    }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 8192) req.destroy();
+      });
+      res.on('end', () => {
+        if (res.statusCode !== 200) {
+          resolve(null);
+          return;
+        }
+        try { resolve(JSON.parse(body)); } catch { resolve(null); }
+      });
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve(null));
+  });
+}
 
 // ---- 第二个游戏：KARDS 卡牌对战 ----
 // 玩法页面挂在 /kards/ 下，接口沿用卡牌服务自己的 /api/*（/api/status 仍归本服务）。
@@ -115,6 +148,12 @@ const MAX_ROOMS = Math.max(1, Number(process.env.MAX_ROOMS || 50));
 const MAX_CONNECTIONS = Math.max(MAX_ONLINE, Number(process.env.MAX_CONNECTIONS || 120));
 const OWNER_USERNAME = process.env.OWNER_USERNAME || 'ZERO_OWNER';
 const OWNER_PASSWORD = process.env.OWNER_PASSWORD || '';
+// 地图白名单：房间记录所选地图，联机双方必须使用同一张地图
+const MAP_IDS = new Set(['zero', 'desert']);
+function normalizeMap(mapId) {
+  const id = String(mapId || '');
+  return MAP_IDS.has(id) ? id : 'zero';
+}
 if (OWNER_PASSWORD) {
   const owner = ensureOwner(OWNER_USERNAME, OWNER_PASSWORD);
   if (owner.error) console.error('[owner] 初始化失败:', owner.error);
@@ -133,6 +172,7 @@ const mime = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
   '.mp4': 'video/mp4',
 };
 
@@ -403,6 +443,7 @@ function publicRoom(room) {
   return {
     id: room.id,
     mode: room.mode,
+    mapId: room.mapId,
     status: room.status,
     hostId: room.hostId,
     capacity: room.capacity,
@@ -419,6 +460,7 @@ function roomList() {
     .map((room) => ({
       id: room.id,
       mode: room.mode,
+      mapId: room.mapId,
       status: room.status,
       players: room.players.size,
       capacity: room.capacity,
@@ -608,10 +650,11 @@ function addPlayer(room, client, team) {
   return player;
 }
 
-function makeRoom(mode, hostId) {
+function makeRoom(mode, hostId, mapId = 'zero') {
   return {
     id: makeRoomCode(),
     mode,
+    mapId: normalizeMap(mapId),
     status: 'lobby',
     players: new Map(),
     scores: { A: 0, B: 0 },
@@ -824,7 +867,7 @@ function startRoom(room) {
 }
 
 function startDuelBetween(firstClient, secondClient) {
-  const room = makeRoom('duel', firstClient.id);
+  const room = makeRoom('duel', firstClient.id, firstClient.mapId);
   rooms.set(room.id, room);
   addPlayer(room, firstClient, 'A');
   addPlayer(room, secondClient, 'B');
@@ -846,19 +889,20 @@ function tryMatchDuel() {
       return;
     }
     const firstId = duelQueue.shift();
-    const secondId = duelQueue.shift();
     const first = presence.get(firstId);
-    const second = presence.get(secondId);
-    if (!first || !second || first === second || first.room || second.room) {
-      if (first && !first.room) {
-        duelQueue.unshift(firstId);
-        break;
-      }
-      if (second && !second.room) {
-        duelQueue.unshift(secondId);
-      }
-      continue;
+    if (!first || first.room) continue;
+    // 只匹配同一张地图的对手，避免双方进入不同地形
+    const secondIndex = duelQueue.findIndex((queuedId) => {
+      const candidate = presence.get(queuedId);
+      return candidate && !candidate.room && normalizeMap(candidate.mapId) === normalizeMap(first.mapId);
+    });
+    if (secondIndex === -1) {
+      duelQueue.unshift(firstId);
+      break;
     }
+    const secondId = duelQueue.splice(secondIndex, 1)[0];
+    const second = presence.get(secondId);
+    if (!second) continue;
     startDuelBetween(first, second);
   }
 }
@@ -989,6 +1033,59 @@ wss.on('connection', (ws, req) => {
       client.authAttempts = 0;
       applyAccountLocation(result.account, message);
       bindAccount(client, result.account);
+      return;
+    }
+
+    if (message.type === 'portalAuth') {
+      if (now - (client.lastAuthAt || 0) < 400) {
+        send(ws, { type: 'authError', message: '操作过于频繁，请稍后再试' });
+        return;
+      }
+      client.lastAuthAt = now;
+      verifyPortalToken(String(message.token || '')).then((payload) => {
+        if (!payload || payload.gameId !== 'zero' || typeof payload.userId !== 'string') {
+          send(ws, { type: 'authError', message: '主账号接入失败，请回到大厅重试' });
+          return;
+        }
+        let account = findPortalAccount(payload.userId);
+        if (!account) {
+          const result = createPortalAccount(payload.userId, payload.username);
+          if (result.error) {
+            send(ws, { type: 'authError', message: result.error });
+            return;
+          }
+          account = result.account;
+        }
+        if (account.banned) {
+          addLoginLog({
+            username: account.username,
+            accountId: account.id,
+            ip: client.ip,
+            ua: client.ua,
+            result: 'banned',
+            reason: '主账号接入被封禁账号',
+          });
+          send(ws, { type: 'authError', message: '账号已被房主封禁' });
+          return;
+        }
+        if (!canTakeMorePlayers(account.id)) {
+          sendFull(ws);
+          return;
+        }
+        client.authAttempts = 0;
+        applyAccountLocation(account, message);
+        addLoginLog({
+          username: account.username,
+          accountId: account.id,
+          ip: client.ip,
+          ua: client.ua,
+          result: 'success',
+          reason: '主账号接入',
+        });
+        bindAccount(client, account);
+      }).catch(() => {
+        send(ws, { type: 'authError', message: '主账号接入失败，请回到大厅重试' });
+      });
       return;
     }
 
@@ -1193,6 +1290,7 @@ wss.on('connection', (ws, req) => {
     /* ---------- 1v1 ---------- */
     if (message.type === 'duelQueue') {
       client.form = message.form === 'female' ? 'female' : 'male';
+      client.mapId = normalizeMap(message.mapId);
       if (client.room) {
         send(ws, { type: 'notice', message: '请先离开当前房间', level: 'error' });
         return;
@@ -1219,6 +1317,7 @@ wss.on('connection', (ws, req) => {
 
     if (message.type === 'duelChallenge') {
       const targetId = String(message.id || '');
+      client.mapId = normalizeMap(message.mapId);
       const targetAccount = getAccount(targetId);
       const targetClient = presence.get(targetId);
       if (!targetAccount || !account.friends.includes(targetId)) {
@@ -1242,7 +1341,7 @@ wss.on('connection', (ws, req) => {
         return;
       }
       removeFromQueue(client.accountId);
-      const room = makeRoom('duel', client.id);
+      const room = makeRoom('duel', client.id, client.mapId);
       room.invite = { accountId: targetId, fromId: client.accountId, expiresAt: now + INVITE_MS };
       rooms.set(room.id, room);
       addPlayer(room, client, 'A');
@@ -1262,6 +1361,10 @@ wss.on('connection', (ws, req) => {
       const room = rooms.get(String(message.room || '').toUpperCase());
       if (!room || room.mode !== 'duel' || room.status !== 'lobby' || !room.invite) {
         send(ws, { type: 'notice', message: '邀请已失效', level: 'error' });
+        return;
+      }
+      if (room.mapId !== normalizeMap(message.mapId)) {
+        send(ws, { type: 'notice', message: '双方地图不一致，请切换到同一张地图后再接受邀请', level: 'error' });
         return;
       }
       if (room.invite.accountId !== account.id) {
@@ -1323,7 +1426,7 @@ wss.on('connection', (ws, req) => {
           send(ws, { type: 'error', message: '房间代码已存在' });
           return;
         }
-        room = makeRoom(mode, id);
+        room = makeRoom(mode, id, message.mapId);
         room.id = code;
         rooms.set(code, room);
       } else {
@@ -1337,6 +1440,11 @@ wss.on('connection', (ws, req) => {
           send(ws, { type: 'error', message: '对局正在结算' });
           return;
         }
+      }
+      if (room.mapId !== normalizeMap(message.mapId)) {
+        const mapName = room.mapId === 'desert' ? '沙漠哨站' : '黑潮工业港';
+        send(ws, { type: 'error', message: `该房间使用「${mapName}」地图，请先在主菜单切换地图再加入` });
+        return;
       }
       if (room.players.size >= room.capacity) {
         send(ws, { type: 'error', message: '房间已满' });

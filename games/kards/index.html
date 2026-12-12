@@ -2,11 +2,14 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
 <title>Kards 2.0</title>
+<link rel="preload" as="image" href="assets/art/battlefield.webp" type="image/webp" fetchpriority="high">
 <link rel="stylesheet" href="style.css">
+<link rel="preload" as="script" href="game-cards.js" fetchpriority="high">
 </head>
 <body>
+<div class="rotate-tip" id="rotateTip">建议横屏游玩 · 可获得更大战场视野</div>
 <div id="viewport">
   <div id="stage">
     <div class="table-bg"></div>
@@ -579,13 +582,13 @@
   </div>
 </div>
 
-<script src="game-cards.js"></script>
-<script src="game-data.js"></script>
-<script src="game-engine.js"></script>
-<script src="game-abilities.js"></script>
-<script src="game-anim.js"></script>
-<script src="deck-logic.js"></script>
-<script src="auth.js"></script>
-<script src="game-ui.js"></script>
+<script defer src="game-cards.js"></script>
+<script defer src="game-data.js"></script>
+<script defer src="game-engine.js"></script>
+<script defer src="game-abilities.js"></script>
+<script defer src="game-anim.js"></script>
+<script defer src="deck-logic.js"></script>
+<script defer src="auth.js"></script>
+<script defer src="game-ui.js"></script>
 </body>
 </html>

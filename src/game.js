@@ -11,6 +11,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { readMapId } from './maps.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -344,6 +345,7 @@ class CombatAudio {
 export class TacticalGame {
   constructor(canvas) {
     this.canvas = canvas;
+    this.mapId = readMapId();
     this.audio = new CombatAudio();
     this.clock = new THREE.Clock();
     this.time = 0;
@@ -1943,28 +1945,28 @@ export class TacticalGame {
     canvas.width = 512;
     canvas.height = 512;
     const ctx = canvas.getContext('2d');
+    const desertSky = this.mapId === 'desert';
     const gradient = ctx.createLinearGradient(0, 0, 0, 512);
-    gradient.addColorStop(0, '#0f1b20');
-    gradient.addColorStop(0.28, '#2b4146');
-    gradient.addColorStop(0.44, '#556d6d');
-    gradient.addColorStop(0.54, '#849a94');
-    gradient.addColorStop(0.6, '#93a69f');
-    gradient.addColorStop(0.68, '#5e7270');
-    gradient.addColorStop(0.82, '#3c4b4d');
-    gradient.addColorStop(1, '#283335');
+    // 沙漠哨站是正午偏黄的沙尘天空，原地图保持雨夜冷色
+    const skyStops = desertSky
+      ? [[0, '#23486f'], [0.3, '#4f7ea3'], [0.46, '#a3b7bb'], [0.54, '#e6c491'], [0.62, '#f3d6a6'], [0.72, '#c9a273'], [0.86, '#a07a52'], [1, '#6f5539']]
+      : [[0, '#0f1b20'], [0.28, '#2b4146'], [0.44, '#556d6d'], [0.54, '#849a94'], [0.6, '#93a69f'], [0.68, '#5e7270'], [0.82, '#3c4b4d'], [1, '#283335']];
+    for (const [offset, color] of skyStops) gradient.addColorStop(offset, color);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 512, 512);
-    // 烘焙风暴云带，让天空不再是纯渐变
-    for (let i = 0; i < 46; i++) {
+    // 烘焙风暴云带，让天空不再是纯渐变（沙漠地图换成稀薄的暖色云）
+    const cloudDark = desertSky ? '150,124,92' : '18,29,32';
+    const cloudLight = desertSky ? '255,236,198' : '176,192,188';
+    for (let i = 0; i < (desertSky ? 20 : 46); i++) {
       const x = Math.random() * 512;
       const y = 60 + Math.random() * 190;
       const radiusX = 55 + Math.random() * 130;
       const radiusY = 12 + Math.random() * 34;
       const cloud = ctx.createRadialGradient(x, y, 0, x, y, radiusX);
-      const dark = Math.random() > 0.3;
-      cloud.addColorStop(0, dark ? `rgba(18,29,32,${0.1 + Math.random() * 0.18})` : `rgba(176,192,188,${0.05 + Math.random() * 0.08})`);
-      cloud.addColorStop(0.72, dark ? 'rgba(18,29,32,.05)' : 'rgba(176,192,188,.02)');
-      cloud.addColorStop(1, 'rgba(18,29,32,0)');
+      const dark = Math.random() > (desertSky ? 0.72 : 0.3);
+      cloud.addColorStop(0, dark ? `rgba(${cloudDark},${0.1 + Math.random() * 0.18})` : `rgba(${cloudLight},${0.05 + Math.random() * 0.08})`);
+      cloud.addColorStop(0.72, dark ? `rgba(${cloudDark},.05)` : `rgba(${cloudLight},.02)`);
+      cloud.addColorStop(1, `rgba(${cloudDark},0)`);
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(1, radiusY / radiusX);
@@ -1976,10 +1978,11 @@ export class TacticalGame {
       ctx.restore();
     }
     // 地平线暖光与远处城市光晕
+    const horizonTone = desertSky ? '255,214,150' : '255,206,150';
     const horizon = ctx.createLinearGradient(0, 246, 0, 340);
-    horizon.addColorStop(0, 'rgba(255,206,150,0)');
-    horizon.addColorStop(0.45, 'rgba(255,198,138,.14)');
-    horizon.addColorStop(1, 'rgba(255,198,138,0)');
+    horizon.addColorStop(0, `rgba(${horizonTone},0)`);
+    horizon.addColorStop(0.45, `rgba(${horizonTone},${desertSky ? 0.24 : 0.14})`);
+    horizon.addColorStop(1, `rgba(${horizonTone},0)`);
     ctx.fillStyle = horizon;
     ctx.fillRect(0, 246, 512, 94);
     const texture = new THREE.CanvasTexture(canvas);
@@ -1998,11 +2001,11 @@ export class TacticalGame {
     });
 
     const sun = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: this.sparkTexture, color: 0xffd2a0, transparent: true, opacity: 0.22,
+      map: this.sparkTexture, color: desertSky ? 0xfff2d4 : 0xffd2a0, transparent: true, opacity: desertSky ? 0.4 : 0.22,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }));
-    sun.position.set(-80, 70, -115);
-    sun.scale.setScalar(27);
+    sun.position.set(desertSky ? -55 : -80, desertSky ? 96 : 70, -115);
+    sun.scale.setScalar(desertSky ? 38 : 27);
     sun.renderOrder = -9;
     this.camera.add(sun);
   }
@@ -2192,10 +2195,12 @@ export class TacticalGame {
   }
 
   buildWorld() {
-    const hemi = new THREE.HemisphereLight(0xc2dcda, 0x2b3732, 2.9);
+    const desertWorld = this.mapId === 'desert';
+    // 沙漠哨站是正午强光 + 热浪薄雾，原地图保持阴雨弱光
+    const hemi = new THREE.HemisphereLight(desertWorld ? 0xbcd6ea : 0xc2dcda, desertWorld ? 0x9c8258 : 0x2b3732, desertWorld ? 3.4 : 2.9);
     this.scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xffd8ae, 4.6);
-    sun.position.set(-24, 42, 20);
+    const sun = new THREE.DirectionalLight(desertWorld ? 0xffe4b4 : 0xffd8ae, desertWorld ? 5.4 : 4.6);
+    sun.position.set(desertWorld ? -18 : -24, desertWorld ? 52 : 42, desertWorld ? 14 : 20);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.left = -42;
@@ -2209,14 +2214,15 @@ export class TacticalGame {
     this.scene.add(sun);
     this.sunLight = sun;
     this.hemiLight = hemi;
-    this.baseSunIntensity = 4.6;
-    this.baseHemiIntensity = 2.9;
-    this.lightningNext = 6 + Math.random() * 5;
+    this.baseSunIntensity = desertWorld ? 5.4 : 4.6;
+    this.baseHemiIntensity = desertWorld ? 3.4 : 2.9;
+    // 沙漠地图不触发闪电，避免晴天雷暴穿帮
+    this.lightningNext = desertWorld ? Number.POSITIVE_INFINITY : 6 + Math.random() * 5;
     this.lightningActive = 0;
     this.lightningSeed = 0;
     this.wakeLock = null;
     this.idleFrameAccum = 0;
-    this.scene.fog = new THREE.FogExp2(0x5c7272, 0.0095);
+    this.scene.fog = new THREE.FogExp2(desertWorld ? 0xd0b184 : 0x5c7272, desertWorld ? 0.0052 : 0.0095);
     // 常驻事件光源：手雷爆炸与核心警示灯共用，避免动态增删灯光触发材质重编译
     this.bombLight = new THREE.PointLight(0xffa04a, 0, 18, 2);
     this.bombLight.position.set(0, 1, 0);
@@ -2311,6 +2317,7 @@ export class TacticalGame {
       }),
       skyline: makeMat({ color: 0x2c3e42, roughness: 1 }),
     };
+    if (desertWorld) this.applyDesertMaterials();
 
     const detail = (mesh) => {
       mesh.receiveShadow = true;
@@ -2350,6 +2357,9 @@ export class TacticalGame {
     floor.receiveShadow = true;
     this.scene.add(floor);
 
+    if (desertWorld) {
+      this.buildDesertInterior({ dbox, dcyl, addSign });
+    } else {
     const walkway = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 52), this.materials.walkway);
     walkway.rotation.x = -Math.PI / 2;
     walkway.position.set(0, 0.012, 5);
@@ -2675,17 +2685,26 @@ export class TacticalGame {
       lampPivot.rotation.x = Math.cos(time * 0.6) * 0.06;
     });
 
-    this.buildAmbientDetails();
-    this.buildWeatherAndProps();
-    this.buildWetReflections();
-    this.buildIncidentDetails();
-    this.buildAtmosphereExtras();
-    this.buildPickups();
-    this.buildDynamicSetPieces();
-    this.buildNeonAccents();
-    this.buildSite();
-    this.buildSkyline();
-    this.buildDust();
+    }
+
+    if (desertWorld) {
+      this.buildDesertSkyline();
+      this.buildPickups();
+      this.buildSite();
+      this.buildDust();
+    } else {
+      this.buildAmbientDetails();
+      this.buildWeatherAndProps();
+      this.buildWetReflections();
+      this.buildIncidentDetails();
+      this.buildAtmosphereExtras();
+      this.buildPickups();
+      this.buildDynamicSetPieces();
+      this.buildNeonAccents();
+      this.buildSite();
+      this.buildSkyline();
+      this.buildDust();
+    }
     // 体积很小的静物不参与阴影投射，减少阴影 pass 的 draw call
     this.scene.traverse((object) => {
       if (!object.isMesh || !object.castShadow || !object.geometry) return;
@@ -2889,6 +2908,176 @@ export class TacticalGame {
       foot.matrixAutoUpdate = false;
       foot.updateMatrix();
       this.scene.add(foot);
+    }
+  }
+
+  // 沙漠哨站：复用同一套贴图，仅替换材质色调与粗糙度，避免重复生成纹理
+  applyDesertMaterials() {
+    const mats = this.materials;
+    mats.floor.color.setHex(0xc9b083);
+    mats.floor.roughnessMap = null;
+    mats.floor.roughness = 0.98;
+    mats.floor.metalness = 0.02;
+    mats.floor.envMapIntensity = 0.32;
+    mats.concrete.color.setHex(0xbda57d);
+    mats.concreteDark.color.setHex(0x8e7a5c);
+    mats.concreteTrim.color.setHex(0xa6906a);
+    mats.walkway.color.setHex(0xac9670);
+    mats.metal.color.setHex(0x8b7d63);
+    mats.metalDark.color.setHex(0x554a3a);
+    mats.metalBright.color.setHex(0xc0ad8c);
+    mats.crate.color.setHex(0xa8875a);
+    mats.containerRed.color.setHex(0xa4664a);
+    mats.containerTeal.color.setHex(0x6f7f68);
+    mats.containerTan.color.setHex(0xb79a68);
+    mats.skyline.color.setHex(0xa98a63);
+    mats.window.color.setHex(0x2a2118);
+    mats.window.emissive.setHex(0xffb45c);
+    mats.window.emissiveIntensity = 0.8;
+    this.materials.desertCloth = new THREE.MeshStandardMaterial({ color: 0xc2a878, roughness: 0.95, side: THREE.DoubleSide });
+    this.materials.desertWood = new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.9, metalness: 0.05 });
+  }
+
+  // 沙漠哨站主布局：外围沙墙、A 点残墙、中央民居、瞭望塔与补给营地
+  buildDesertInterior({ dbox, dcyl, addSign }) {
+    const mats = this.materials;
+    const cloth = mats.desertCloth;
+    const wood = mats.desertWood;
+
+    // 外围防御：HESCO 沙墙，贴着围墙内侧留出通行环道
+    for (const [x, z, w, d] of [
+      [-24, -35.2, 9, 1.4], [-12, -35.2, 8, 1.4], [12, -35.2, 8, 1.4], [24, -35.2, 9, 1.4],
+      [-24, 35.2, 9, 1.4], [-12, 35.2, 8, 1.4], [12, 35.2, 8, 1.4], [24, 35.2, 9, 1.4],
+      [-30.4, -18, 1.4, 10], [-30.4, 0, 1.4, 10], [-30.4, 18, 1.4, 10],
+      [30.4, -18, 1.4, 10], [30.4, 0, 1.4, 10], [30.4, 18, 1.4, 10],
+    ]) {
+      this.addBox(x, 0, z, w, 2.1, d, mats.concreteTrim);
+      dbox(x, 2.16, z, w + 0.12, 0.12, d + 0.12, mats.concreteDark);
+    }
+
+    // 北侧 A 点残墙：三面围合，正面与两翼都能切入
+    this.addBox(-14.5, 0, -25, 1.1, 3.6, 11, mats.concreteDark);
+    this.addBox(14.5, 0, -25, 1.1, 3.6, 11, mats.concreteDark);
+    this.addBox(-11, 0, -32, 10, 3.2, 1.1, mats.concreteDark);
+    this.addBox(11, 0, -32, 10, 3.2, 1.1, mats.concreteDark);
+    dbox(-14.5, 3.72, -25, 1.3, 0.16, 11.2, mats.concreteTrim);
+    dbox(14.5, 3.72, -25, 1.3, 0.16, 11.2, mats.concreteTrim);
+    dbox(-11, 3.32, -32, 10.2, 0.16, 1.3, mats.concreteTrim);
+    dbox(11, 3.32, -32, 10.2, 0.16, 1.3, mats.concreteTrim);
+    addSign('OUTPOST A', 'DUST SECTOR // HOLD', 0, 3.4, -31.35, 4.2, 1.0, 0, '#ffb45c');
+
+    // 中央土坯民居：半开放结构，形成室内近距离交战点
+    this.addBox(-4.6, 0, 8, 1, 3.1, 8.6, mats.concrete);
+    this.addBox(4.6, 0, 8, 1, 3.1, 8.6, mats.concrete);
+    this.addBox(0, 0, 12.2, 9.2, 3.1, 1, mats.concreteDark);
+    dbox(-4.6, 3.16, 8, 1.2, 0.14, 8.8, mats.concreteTrim);
+    dbox(4.6, 3.16, 8, 1.2, 0.14, 8.8, mats.concreteTrim);
+    dbox(0, 3.16, 12.2, 9.4, 0.14, 1.2, mats.concreteTrim);
+    addSign('BAZAAR', 'LOCAL MARKET // SAFE', 0, 2.3, 6.6, 2.6, 0.62, Math.PI, '#ffd166');
+
+    // 东侧瞭望塔：四腿支撑的平台，塔下堆木箱
+    const towerX = 24;
+    const towerZ = 19;
+    for (const [ox, oz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) {
+      this.addBox(towerX + ox, 0, towerZ + oz, 0.4, 5.4, 0.4, mats.metalDark);
+    }
+    dbox(towerX, 5.5, towerZ, 3.5, 0.24, 3.5, mats.metal);
+    for (const side of [-1, 1]) {
+      dbox(towerX, 5.9, towerZ + side * 1.65, 3.5, 0.5, 0.12, mats.metalBright);
+      dbox(towerX + side * 1.65, 5.9, towerZ, 0.12, 0.5, 3.5, mats.metalBright);
+    }
+    dbox(towerX, 6.9, towerZ, 4.0, 0.16, 4.0, cloth);
+    const towerLight = new THREE.PointLight(0xffc98c, 12, 18, 2);
+    towerLight.position.set(towerX, 6.1, towerZ);
+    this.scene.add(towerLight);
+    this.addCrate(towerX - 2.6, towerZ - 2.4, 2.2, 1.6, 2.2);
+    this.addBarrier(towerX - 3.6, towerZ + 2.2, 2.8, 1.0, 0.7);
+
+    // 西侧补给营地：帆布帐篷与集装箱
+    for (const [tx, tz] of [[-20, 21], [-21, 6]]) {
+      for (const [ox, oz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) {
+        this.addBox(tx + ox, 0, tz + oz, 0.18, 2.5, 0.18, wood);
+      }
+      dbox(tx, 2.62, tz, 3.9, 0.1, 3.9, cloth);
+      dbox(tx, 2.46, tz, 0.12, 0.3, 3.9, cloth);
+    }
+    this.addContainer(-17, 15, 6.2, 2.3, 2.5, mats.containerTan);
+    this.addContainer(-17.5, 30, 6.2, 2.3, 2.5, mats.containerRed);
+    this.addBarrier(-11, 24, 2.8, 1.0, 0.7);
+    this.addBarrier(-24, -6, 0.8, 1.0, 3.0);
+
+    // 南侧出生区掩体，避免一出生就被看穿
+    this.addCrate(-8, 25, 2.4, 1.8, 2.4);
+    this.addCrate(8, 26, 2.4, 1.8, 2.4);
+    this.addBarrier(-3, 22, 2.8, 1.0, 0.7);
+    this.addBarrier(3, 22, 2.8, 1.0, 0.7);
+    addSign('CHECKPOINT 07', 'FRIENDLY PERIMETER', 0, 2.4, 33.2, 4.0, 0.9, Math.PI, '#8fe0a0');
+
+    // 中央沙袋与碎石掩体，保证中距离对枪有依托
+    this.addBarrier(-9, 2, 3.0, 1.1, 0.8);
+    this.addBarrier(9, 0, 3.0, 1.1, 0.8);
+    this.addBarrier(-4, -8, 2.6, 1.0, 0.7);
+    this.addBarrier(5, -10, 2.6, 1.0, 0.7);
+    this.addCrate(-12, -4, 2.2, 1.7, 2.2);
+    this.addCrate(12, -6, 2.4, 1.9, 2.4);
+    this.addCrate(-19, -16, 2.2, 1.7, 2.2);
+
+    // 岩石与油桶装饰：不参与碰撞，只用来丰富地平轮廓
+    for (const [rx, rz, radius] of [[27, -4, 2.4], [26, -14, 1.8], [-27, 12, 2.6], [-27, 26, 2.0], [20, 30, 1.7]]) {
+      dcyl(rx, radius * 0.55, rz, radius, radius * 1.1, 'y', mats.concreteDark, 7);
+      dcyl(rx + radius * 0.6, radius * 0.35, rz + radius * 0.5, radius * 0.55, radius * 0.7, 'y', mats.concreteTrim, 6);
+    }
+    for (const [bx, bz] of [[-22, 18], [-21.2, 18.4], [16, 12], [16.8, 12.5], [-16.5, -6]]) {
+      dcyl(bx, 0.55, bz, 0.42, 1.1, 'y', mats.metal, 12);
+    }
+
+    // 旗帜与远处电线杆，补充营地的纵深感
+    this.addBox(-30.6, 0, 31, 0.22, 7.2, 0.22, mats.metalDark);
+    const flag = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0xd97a3a, roughness: 0.85, side: THREE.DoubleSide }),
+    );
+    flag.position.set(-29.2, 6.2, 31);
+    flag.raycast = () => {};
+    this.scene.add(flag);
+    this.environmentAnimations.push((time) => { flag.rotation.y = Math.sin(time * 1.4) * 0.28; });
+    for (const [px, pz] of [[-28, -30], [28, 30]]) {
+      dcyl(px, 4, pz, 0.16, 8, 'y', wood, 6);
+      dcyl(px, 7.8, pz, 0.5, 0.08, 'z', mats.metalDark, 8);
+    }
+  }
+
+  // 沙漠远景：台地岩层与近处沙丘，替代原地图的城市天际线
+  buildDesertSkyline() {
+    const rockMaterials = [
+      new THREE.MeshStandardMaterial({ color: 0xa5794e, roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0x8d6743, roughness: 1 }),
+    ];
+    for (let i = 0; i < 26; i++) {
+      const angle = (i / 26) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
+      const radius = 52 + Math.random() * 30;
+      const width = 8 + Math.random() * 16;
+      const height = 5 + Math.random() * 16;
+      const mesa = new THREE.Mesh(
+        new THREE.CylinderGeometry(width * 0.34, width * 0.46, height, 6, 1),
+        rockMaterials[i % 2],
+      );
+      mesa.position.set(Math.sin(angle) * radius, height / 2 - 1.5, Math.cos(angle) * radius);
+      mesa.raycast = () => {};
+      mesa.matrixAutoUpdate = false;
+      mesa.updateMatrix();
+      this.scene.add(mesa);
+    }
+    const duneMaterial = new THREE.MeshStandardMaterial({ color: 0xc8ab7c, roughness: 1 });
+    for (let i = 0; i < 10; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 44 + Math.random() * 10;
+      const dune = new THREE.Mesh(new THREE.SphereGeometry(6 + Math.random() * 6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), duneMaterial);
+      dune.position.set(Math.sin(angle) * radius, -3.2, Math.cos(angle) * radius);
+      dune.raycast = () => {};
+      dune.matrixAutoUpdate = false;
+      dune.updateMatrix();
+      this.scene.add(dune);
     }
   }
 
@@ -4273,16 +4462,27 @@ export class TacticalGame {
   }
 
   buildPickups() {
-    const definitions = [
-      { type: 'medkit', x: 0, z: 21.5 },
-      { type: 'medkit', x: -9, z: -21 },
-      { type: 'armor', x: 12.5, z: 14.5 },
-      { type: 'armor', x: -12.5, z: 8 },
-      { type: 'ammo', x: 0, z: 2 },
-      { type: 'ammo', x: 9, z: -20 },
-      { type: 'grenade', x: 6, z: 24 },
-      { type: 'grenade', x: -5, z: -13 },
-    ];
+    const definitions = this.mapId === 'desert'
+      ? [
+        { type: 'medkit', x: 0, z: 24 },
+        { type: 'medkit', x: -20, z: -8 },
+        { type: 'armor', x: 14, z: 8 },
+        { type: 'armor', x: -6, z: -18 },
+        { type: 'ammo', x: -24, z: 2 },
+        { type: 'ammo', x: 20, z: -2 },
+        { type: 'grenade', x: 6, z: 16 },
+        { type: 'grenade', x: -8, z: -24 },
+      ]
+      : [
+        { type: 'medkit', x: 0, z: 21.5 },
+        { type: 'medkit', x: -9, z: -21 },
+        { type: 'armor', x: 12.5, z: 14.5 },
+        { type: 'armor', x: -12.5, z: 8 },
+        { type: 'ammo', x: 0, z: 2 },
+        { type: 'ammo', x: 9, z: -20 },
+        { type: 'grenade', x: 6, z: 24 },
+        { type: 'grenade', x: -5, z: -13 },
+      ];
     const palettes = {
       medkit: { color: 0x7dff9a, glow: 0x5ee68c },
       armor: { color: 0x6ec8ff, glow: 0x4aa8e8 },
@@ -5172,16 +5372,24 @@ export class TacticalGame {
   }
 
   buildDust() {
-    const count = 520;
+    // 沙漠地图提高沙尘密度并换成暖沙色，雨夜地图保持原有冷白尘埃
+    const desert = this.mapId === 'desert';
+    const count = desert ? 700 : 520;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       positions[i * 3] = (Math.random() - 0.5) * 68;
-      positions[i * 3 + 1] = Math.random() * 9;
+      positions[i * 3 + 1] = Math.random() * (desert ? 6 : 9);
       positions[i * 3 + 2] = (Math.random() - 0.5) * 80;
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    this.dust = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xdde8d6, size: 0.04, transparent: true, opacity: 0.34, depthWrite: false }));
+    this.dust = new THREE.Points(geometry, new THREE.PointsMaterial({
+      color: desert ? 0xe8d3a4 : 0xdde8d6,
+      size: desert ? 0.05 : 0.04,
+      transparent: true,
+      opacity: desert ? 0.4 : 0.34,
+      depthWrite: false,
+    }));
     this.scene.add(this.dust);
   }
 

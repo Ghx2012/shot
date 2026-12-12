@@ -771,8 +771,13 @@ function cycleTempo() {
 }
 
 function fitStage() {
-  /* 缩放下限 0.55：再小下去卡面文字就不可读了，宁可裁剪边缘 */
-  const s = Math.max(0.55, Math.min(window.innerWidth / 1280, window.innerHeight / 920));
+  /* 桌面保留下限 0.55，避免字太小；触屏设备按完整可见缩放，宁可整体变小也不裁掉战场 */
+  const touch = window.matchMedia('(pointer: coarse)').matches;
+  const vv = window.visualViewport;
+  const w = vv ? vv.width : window.innerWidth;
+  const h = vv ? vv.height : window.innerHeight;
+  const raw = Math.min(w / 1280, h / 920);
+  const s = touch ? raw : Math.max(0.55, raw);
   stageScale = s;
   el.stage.style.transform = `translate(-50%, -50%) scale(${s})`;
 }
@@ -4319,7 +4324,7 @@ function renderFactionCards() {
     const f = FACTIONS[id];
     const hero = factionHeroArt(id);
     return `<button class="faction-card" data-faction="${id}">
-      <div class="fc-art"><img src="${hero}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div>
+      <div class="fc-art"><img src="${hero}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"></div>
       <div class="fc-shade"></div>
       <div class="fc-body">
         <div class="fc-emblem" style="color:${f.color}">${f.emblem}</div>
@@ -4547,6 +4552,15 @@ function bindAuthEvents() {
 async function initAuthFlow() {
   Auth.onStatus(() => renderTitleAccount());
   renderTitleAccount();
+  if (Auth.portalTask) {
+    const result = await Auth.portalTask;
+    if (result && result.ok) {
+      await adoptAccountSession();
+      return;
+    }
+    showAuth('login', (result && result.error) || '主账号登录失败，请重新登录');
+    return;
+  }
   if (Auth.token()) {
     setAuthError('正在恢复登录状态…');
     const restored = await Auth.restore();
@@ -5375,6 +5389,8 @@ function bindEvents() {
   onNode('resignBtn', 'click', () => { if (Online.active) onlineResign(); else flashHint('当前不是在线对局'); });
 
   window.addEventListener('resize', fitStage);
+  window.addEventListener('orientationchange', fitStage);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fitStage);
 }
 
 function boot() {
